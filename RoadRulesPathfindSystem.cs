@@ -104,7 +104,8 @@ namespace RoadRules
         {
             // LaneDataSystem legitimately rebuilds lanes after network edits and can restore vanilla
             // component values. Reassert active in-memory rules at a low cadence, after both the lane
-            // data and native path graph rebuild systems have run. Nothing is serialized into the save.
+            // data and native path graph rebuild systems have run. Rules are saved on the edge as
+            // SavedLaneRule buffers and loaded back into the registry by RoadRulesSystem.
             if (++m_ReassertionTick < 32)
                 return;
 

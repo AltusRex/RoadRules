@@ -102,6 +102,7 @@ namespace RoadRules
             Instance = this;
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<Game.Prefabs.PrefabSystem>();
+            CreatePersistenceQueries();
             Log.Info("RoadRulesSystem initialized.");
         }
 
@@ -113,6 +114,7 @@ namespace RoadRules
             m_RuleRegistry.Clear();
             ClipboardRecord = null;
             m_LastObservedToolSelection = Entity.Null;
+            m_RestorePending = false;
         }
 
         protected override void OnUpdate()
@@ -127,6 +129,8 @@ namespace RoadRules
 
             try
             {
+                UpdatePersistence();
+
                 if (SelectedEdge != Entity.Null && (!EntityManager.Exists(SelectedEdge) || EntityManager.HasComponent<Deleted>(SelectedEdge)))
                 {
                     ClearSelection();
@@ -210,7 +214,11 @@ namespace RoadRules
                     }
                     else
                     {
-                        Log.Warn($"[RoadRules] TOPOLOGY CHANGED edge=#{resolvedEdge.Index} group={group}: oldPhysical={previousRecord.PhysicalLanes.Count}, newPhysical={record.PhysicalLanes.Count}. Ambiguous rules were cleared instead of remapped.");
+                        // Lane count changed: keep each rule whose lane still exists at the same
+                        // lateral position, and drop only the ones with no match.
+                        int remapped = RemapRulesByOffset(previousRecord, record);
+                        Log.Warn($"[RoadRules] TOPOLOGY CHANGED edge=#{resolvedEdge.Index} group={group}: oldPhysical={previousRecord.PhysicalLanes.Count}, newPhysical={record.PhysicalLanes.Count}. Remapped {remapped} rule(s) by lateral position; unmatched rules were cleared.");
+                        PersistRecord(record);
                     }
                 }
                 m_RuleRegistry[key] = record;
@@ -1425,6 +1433,7 @@ namespace RoadRules
         {
             RoadRulesPathfindSystem.Instance?.EnforcePhysicalLane(lane);
             NotifyPathfindUpdate(lane);
+            PersistRecord(CurrentRecord);
             m_PropagationFramesRemaining = 300;
             PropagationNotice = "Rerouting traffic… New paths receive the rule now; vehicles with existing routes may take a short time to clear.";
         }
