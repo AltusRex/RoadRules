@@ -25,13 +25,22 @@
     <Reference Include="Unity.Mathematics"><Private>false</Private></Reference>
     <Reference Include="System.IO.Compression"><Private>false</Private></Reference>
   </ItemGroup>
-  <Target Name="BuildUI" BeforeTargets="BeforeBuild">
+  <!-- The UI source is not published upstream. When UI\package.json is missing, skip the
+       npm build and deploy the panel files from PrebuiltUI\ instead (copy RoadRules.mjs,
+       mod.json and images\ there from the released mod). -->
+  <PropertyGroup>
+    <RoadRulesUIDir Condition="Exists('UI\package.json')">UI\dist</RoadRulesUIDir>
+    <RoadRulesUIDir Condition="!Exists('UI\package.json')">PrebuiltUI</RoadRulesUIDir>
+    <RoadRulesModJson Condition="Exists('UI\package.json')">UI\mod.json</RoadRulesModJson>
+    <RoadRulesModJson Condition="!Exists('UI\package.json')">PrebuiltUI\mod.json</RoadRulesModJson>
+  </PropertyGroup>
+  <Target Name="BuildUI" BeforeTargets="BeforeBuild" Condition="Exists('UI\package.json')">
     <Exec WorkingDirectory="UI" Command="set PATH=C:\Program Files\nodejs;%25PATH%25&amp;&amp; &quot;C:\Program Files\nodejs\npm.cmd&quot; run build" />
   </Target>
   <Target Name="DeployRoadRulesFiles" AfterTargets="Build">
     <ItemGroup>
-      <RoadRulesFiles Include="UI\dist\RoadRules.mjs;UI\mod.json" />
-      <RoadRulesImages Include="UI\dist\images\**\*" />
+      <RoadRulesFiles Include="$(RoadRulesUIDir)\RoadRules.mjs;$(RoadRulesModJson)" />
+      <RoadRulesImages Include="$(RoadRulesUIDir)\images\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(RoadRulesFiles)" DestinationFolder="$(DeployDir)" SkipUnchangedFiles="false" />
     <Copy SourceFiles="@(RoadRulesImages)" DestinationFiles="@(RoadRulesImages->'$(DeployDir)\images\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="false" />
